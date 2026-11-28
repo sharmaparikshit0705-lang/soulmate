@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: soulmate-ai
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: DATA_DIR
+        value: /tmp/soulmate-data
