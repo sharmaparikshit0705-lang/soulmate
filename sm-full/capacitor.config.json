@@ -1,0 +1,13 @@
+{
+  "appId": "com.soulmate.ai",
+  "appName": "SoulMate AI",
+  "webDir": "web",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#080C0D"
+  }
+}

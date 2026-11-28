@@ -1,0 +1,18 @@
+{
+  "name": "SoulMate AI",
+  "short_name": "SoulMate",
+  "description": "Your friendly AI companion with mood tracking, voice chat, Live Call powered by Google, and verified psychiatrist care.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080C0D",
+  "theme_color": "#080C0D",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
