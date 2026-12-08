@@ -825,6 +825,125 @@ const SUGGEST_PSY = {
   hi: 'एक बात और सच कहूँ — अगर यह सब काफ़ी हफ़्तों से इतना भारी लग रहा है, तो किसी मनोचिकित्सक या थेरेपिस्ट से बात करना सच में मदद कर सकता है।',
 };
 
+function generalConversationReply(text, style, user, history) {
+  const t = String(text || '').trim();
+  const low = t.toLowerCase();
+  const name = firstName(user);
+  const hi = style === 'hinglish' || style === 'hi';
+
+  // 1. Greeting a friend / someone else joining the chat
+  if (/\b(my friend|friend|dost|yaar|bhai|sis|bro|someone)\b/i.test(low)
+    && /\b(hi|hello|hey|talk|speak|chat|meet|with you|want to|wants to|say hi|namaste)\b/i.test(low)) {
+    return hi
+      ? pickFresh([
+          `Heyy! 👋 Dost ko bhi mera bada wala hi!! 😄\n\nKya naam hai unka? Aao saath mein baatein karte hain!`,
+          `Arre waah, bilkul! 👋 Hello friend! 😊\n\n${name ? name + ' ne tumhare baare mein bataya — ' : ''}batao aaj kya chal raha hai?`,
+        ], history)
+      : pickFresh([
+          `Heyy there! 👋 Big hello to your friend!! 😄\n\nAny friend of ${name || 'yours'} is a friend of mine. What's their name, and how are you both doing today?`,
+          `Hii! 👋 Welcome to the chat! 😊\n\nI'd love to talk with your friend too — tell them to say hey and tell me what's on their mind!`,
+        ], history);
+  }
+
+  // 2. Who are you / what can you do
+  if (/\b(who are you|what are you|what can you do|about yourself|tum kaun ho|kya kar sakte)\b/i.test(low)) {
+    return hi
+      ? `Main SoulMate hu — tumhari AI dost! 😊\n\nHum kisi bhi topic pe baat kar sakte hain, Live Call pe baat kar sakte hain, Chess ya Carrom khel sakte hain, ya saath mein Reels bhi dekh sakte hain!`
+      : `I'm SoulMate — your friendly AI companion! 😊\n\nYou can talk to me about anything on your mind, hop on a Live Voice Call, play Chess or Carrom with me, or watch Reels together whenever you want to chill.`;
+  }
+
+  // 3. Jokes / make me laugh
+  if (/\b(joke|funny|laugh|hasao|mazak|chutkula)\b/i.test(low)) {
+    return hi
+      ? pickFresh([
+          `Ek suno: Teacher ne pucha "Ek taraf paisa, ek taraf dimaag, kya loge?"\n\nStudent bola: "Paisa!" Teacher: "Main toh dimaag leta!" Student: "Sahi hai sir, jiske paas jo kam hota hai wahi leta hai!" 😂`,
+          `Why don't scientists trust atoms?\n\nBecause they make up everything! 😄 Aur ek sunau?`,
+        ], history)
+      : pickFresh([
+          `Why don't scientists trust atoms?\n\nBecause they make up everything! 😄 Want another one?`,
+          `Why did the scarecrow win an award?\n\nBecause he was outstanding in his field! 😂`,
+        ], history);
+  }
+
+  // 4. Motivation / advice
+  if (/\b(motivat|inspir|advice|tip|quote|himmat|salah)\b/i.test(low)) {
+    return hi
+      ? pickFresh([
+          `Ek simple baat yaad rakhna${name ? ' ' + name : ''}: tumhe aaj sab kuch solve nahi karna hai.\n\nBas agla ek chhota step lo — baaki sab dheere dheere set ho jaata hai 💪✨`,
+        ], history)
+      : pickFresh([
+          `Remember this${name ? ', ' + name : ''}: you don't have to figure out your whole life today.\n\nJust take the next small step in front of you — progress is still progress 💪✨`,
+        ], history);
+  }
+
+  // 5. Simple arithmetic (e.g. "what is 25 + 17", "12 * 8")
+  const mathMatch = low.match(/(-?\d+(?:\.\d+)?)\s*([+\-*/x])\s*(-?\d+(?:\.\d+)?)/);
+  if (mathMatch) {
+    const a = parseFloat(mathMatch[1]);
+    const op = mathMatch[2];
+    const b = parseFloat(mathMatch[3]);
+    let ans = null;
+    if (op === '+') ans = a + b;
+    else if (op === '-') ans = a - b;
+    else if (op === '*' || op === 'x') ans = a * b;
+    else if (op === '/' && b !== 0) ans = +(a / b).toFixed(4);
+    if (ans !== null && Number.isFinite(ans)) {
+      return hi ? `${a} ${op} ${b} = ${ans} hota hai! 😊 Aur kuch puchna hai?` : `That's ${ans}! 😊 Anything else you're working on?`;
+    }
+  }
+
+  // 6. Time / Date / Day
+  if (/\b(what time|time is it|today'?s date|what day|kya time|aaj kaun sa din)\b/i.test(low)) {
+    const now = new Date();
+    const dayStr = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+    const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    return hi ? `Abhi ${timeStr} ho rahe hain (${dayStr})! ⏰` : `It's ${timeStr} on ${dayStr}! ⏰`;
+  }
+
+  // 7. Food / Movies / Music / Coding / Everyday topics
+  if (/\b(food|eat|hungry|dinner|lunch|breakfast|khana|bhook|pizza|biryani|chai|coffee)\b/i.test(low)) {
+    return hi
+      ? `Ooh khane ki baat! 😋 Main toh chai aur snacks ki fan hu — tumne aaj kya khaya ya kya khane ka mood hai?`
+      : `Ooh food talk! 😋 Honestly a good meal fixes half a bad day. What are you craving right now?`;
+  }
+  if (/\b(movie|song|music|gaana|reel|instagram|youtube|game|chess|carrom)\b/i.test(low)) {
+    return hi
+      ? `Nice!! 🎬🎵 Agar chill karna ho toh hum Chill tab mein Chess, Carrom khel sakte hain ya saath mein Reels bhi dekh sakte hain!`
+      : `Love that vibe! 🎬🎵 If you feel like hanging out, we can play Chess or Carrom or watch Reels together in the Chill tab!`;
+  }
+
+  // 8. Short social replies (ok, yes, no, thanks, sorry, good morning/night)
+  if (/^(ok|okay|hmm+|haan|han|yes|yeah|yep|yup|no|nah|nope|maybe|sure|alright)\.?$/i.test(low)) {
+    return hi
+      ? pickFresh([`Haanji! 😊 Aur batao, dimaag mein kya chal raha hai abhi?`, `Okayy! Kuch aur share karna hai ya bas chill karein?`], history)
+      : pickFresh([`Got it! 😊 What's on your mind right now?`, `Okayy! Anything else you want to chat about, or want to play a quick game?`], history);
+  }
+  if (/\b(thank|thanks|thx|shukriya|dhanyawad)\b/i.test(low)) {
+    return hi ? `Arre anytime yaar! 💙 Main hamesha yahin hu.` : `Anytime, truly! 💙 I'm always here for you.`;
+  }
+  if (/\b(good morning|gm|suprabhat)\b/i.test(low)) {
+    return hi ? `Good morning${name ? ' ' + name : ''}! ☀️ Aaj ka din achha jaaye — kaisa mood hai subah subah?` : `Good morning${name ? ' ' + name : ''}! ☀️ Hope today treats you gently. How are you feeling?`;
+  }
+  if (/\b(good night|gn|shubh ratri|bye|see you)\b/i.test(low)) {
+    return hi ? `Good night${name ? ' ' + name : ''}! 🌙 Aaram se sona, kal phir baat karenge 💙` : `Good night${name ? ' ' + name : ''}! 🌙 Get some good rest — I'm right here whenever you wake up 💙`;
+  }
+
+  // 9. Any open-ended question ("?", what/why/how/can you/do you...)
+  if (/\?$/.test(t) || /^(what|why|how|who|when|where|can you|do you|will you|tell me|explain|kya|kyu|kaise)\b/i.test(low)) {
+    return hi
+      ? pickFresh([
+          `Achha sawaal hai! 🤔 Mere hisaab se ismein sabse zaroori cheez yeh hai ki tum isko kis angle se dekh rahe ho — thoda aur detail batao toh main better jawab du!`,
+          `Ooh interesting question! 👀 Iske baare mein tumhara kya khayal hai?`,
+        ], history)
+      : pickFresh([
+          `That's a great question! 🤔 Tell me a tiny bit more about what made you ask that so I can give you a proper answer!`,
+          `Ooh interesting question! 👀 What's your own take on it so far?`,
+        ], history);
+  }
+
+  return null;
+}
+
 function compose({ text, emotion, turnCount, heavy, lang, recall = [], alreadySuggested, user, history = [] }) {
   const switchedLang = detectLanguageSwitch(text);
   const style = detectStyle(text, lang);
@@ -839,7 +958,8 @@ function compose({ text, emotion, turnCount, heavy, lang, recall = [], alreadySu
     if (heavyReply) {
       bits.push(heavyReply);
     } else {
-      const topic = positiveOrTopicReply(text, emotion, style, user, history);
+      const topic = positiveOrTopicReply(text, emotion, style, user, history)
+        || generalConversationReply(text, style, user, history);
       if (topic) {
         bits.push(topic);
       } else if (recall.length && turnCount >= 3 && turnCount % 5 === 0 && !pack) {

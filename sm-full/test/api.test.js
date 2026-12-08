@@ -67,6 +67,9 @@ const server = app.listen(0, async () => {
     const c2 = await call('POST', '/api/chat', { text: 'my goal is a placement at a good company next year' }, token);
     ok('second turn works', c2.status === 200);
 
+    const friendHi = await call('POST', '/api/chat', { text: 'say hi to my friend' }, token);
+    ok('greets user friend naturally', friendHi.status === 200 && /friend|hi|hello|hey/i.test(friendHi.json.reply), friendHi.json.reply);
+
     const swTa = await call('POST', '/api/chat', { text: 'so leave english talk in tamil' }, token);
     ok('switch to tamil persists', swTa.status === 200 && swTa.json.lang === 'ta' && /tamil/i.test(swTa.json.reply), swTa.json.lang);
     const afterTa = await call('POST', '/api/chat', { text: 'how are you' }, token);
