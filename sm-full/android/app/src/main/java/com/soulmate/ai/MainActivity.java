@@ -321,11 +321,11 @@ public class MainActivity extends BridgeActivity {
 
                     boolean matchedGender = applyNativeVoiceForGender(loc, wantMale);
                     if (wantMale) {
-                        tts.setSpeechRate(matchedGender ? 0.98f : 0.96f);
-                        tts.setPitch(matchedGender ? 0.92f : 0.76f);
+                        tts.setSpeechRate(matchedGender ? 0.97f : 0.96f);
+                        tts.setPitch(matchedGender ? 0.97f : 0.88f);
                     } else {
-                        tts.setSpeechRate(1.02f);
-                        tts.setPitch(matchedGender ? 1.05f : 1.16f);
+                        tts.setSpeechRate(0.99f);
+                        tts.setPitch(matchedGender ? 1.01f : 1.08f);
                     }
                     tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "sm-" + System.currentTimeMillis());
                 } catch (Exception e) {
@@ -382,7 +382,9 @@ public class MainActivity extends BridgeActivity {
                     if (!genderOk) continue;
                     int score = 10;
                     if (v.getLocale().getCountry().toLowerCase(Locale.ROOT).equals(targetCountry)) score += 5;
-                    if (!v.isNetworkConnectionRequired()) score += 3;
+                    if (v.getQuality() >= Voice.QUALITY_HIGH) score += 6;
+                    if (v.getQuality() >= Voice.QUALITY_VERY_HIGH) score += 4;
+                    if (!v.isNetworkConnectionRequired()) score += 2;
                     if (score > bestScore) {
                         bestScore = score;
                         bestMatch = v;

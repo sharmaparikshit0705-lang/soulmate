@@ -955,6 +955,10 @@ async function setVoiceGender(gender, opts = {}) {
   }
 }
 
+const NATURAL_VOICE_RE = /natural|neural|online|wavenet|studio|journey/i;
+const GOOGLE_VOICE_RE = /google/i;
+const LEGACY_ROBOTIC_RE = /\b(david|zira|mark|hazel|susan|heera|ravi|kalpana|george|richard)\b/i;
+
 function pickVoiceForLang(langCode, voiceGender) {
   if (!window.speechSynthesis) return { voice: null, matchedGender: false };
   const voices = window.speechSynthesis.getVoices() || [];
@@ -967,36 +971,42 @@ function pickVoiceForLang(langCode, voiceGender) {
     ? (MALE_VOICE_RE.test(v.name) && !/\bfemale\b/i.test(v.name))
     : (FEMALE_VOICE_RE.test(v.name) && !/\bmale\b/i.test(v.name));
 
-  const byLocale = (v) => v.lang.toLowerCase() === target;
-  const byPrefix = (v) => v.lang.toLowerCase().startsWith(prefix + '-');
-  const byEnIn = (v) => v.lang.toLowerCase().startsWith('en-in');
-  const byEn = (v) => v.lang.toLowerCase().startsWith('en');
+  // Score each voice so Natural/Neural/Online voices always beat legacy robotic SAPI voices
+  const scoreVoice = (v) => {
+    const vl = v.lang.toLowerCase();
+    let s = 0;
+    if (vl === target) s += 100;
+    else if (vl.startsWith(prefix + '-')) s += 70;
+    else if (prefix === 'en' && vl.startsWith('en-in')) s += 60;
+    else if (prefix === 'en' && vl.startsWith('en')) s += 45;
+    else if (vl.startsWith('en-in')) s += 15;
+    else if (vl.startsWith('en')) s += 10;
+    else return -1;
 
-  // 1. Exact locale + requested gender
-  let v = voices.find((x) => byLocale(x) && matchGender(x) && /google|natural|online/i.test(x.name))
-    || voices.find((x) => byLocale(x) && matchGender(x))
-    || voices.find((x) => byPrefix(x) && matchGender(x) && /google|natural|online/i.test(x.name))
-    || voices.find((x) => byPrefix(x) && matchGender(x));
-  if (v) return { voice: v, matchedGender: true };
+    if (matchGender(v)) s += 50;
+    if (NATURAL_VOICE_RE.test(v.name)) s += 40;
+    else if (GOOGLE_VOICE_RE.test(v.name)) s += 25;
+    if (LEGACY_ROBOTIC_RE.test(v.name)) s -= 20;
+    return s;
+  };
 
-  // 2. For English/Hinglish, look across all English voices for requested gender
-  if (prefix === 'en') {
-    v = voices.find((x) => byEnIn(x) && matchGender(x))
-      || voices.find((x) => byEn(x) && matchGender(x));
-    if (v) return { voice: v, matchedGender: true };
+  let best = null;
+  let bestScore = -1;
+  for (const v of voices) {
+    const s = scoreVoice(v);
+    if (s > bestScore) {
+      bestScore = s;
+      best = v;
+    }
   }
+  return { voice: best, matchedGender: best ? matchGender(best) : false };
+}
 
-  // 3. Regional language without gendered match: keep native language pronunciation (pitch will differentiate)
-  const fallback =
-    voices.find(byLocale) ||
-    voices.find(byPrefix) ||
-    voices.find((x) => byEnIn(x) && matchGender(x)) ||
-    voices.find((x) => byEn(x) && matchGender(x)) ||
-    voices.find(byEnIn) ||
-    voices.find(byEn) ||
-    null;
-
-  return { voice: fallback, matchedGender: fallback ? matchGender(fallback) : false };
+function splitSpeechChunks(clean) {
+  return clean
+    .split(/(?<=[.!?।])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 function speakText(text, langCode, onDone) {
@@ -1019,7 +1029,7 @@ function speakText(text, langCode, onDone) {
   };
 
   // Safety timeout so live call never gets stuck if TTS engine drops onDone
-  const maxMs = Math.max(4500, Math.min(24000, clean.length * 105));
+  const maxMs = Math.max(4500, Math.min(24000, clean.length * 115));
   ttsSafetyTimer = setTimeout(done, maxMs);
 
   if (hasNativeVoice()) {
@@ -1040,24 +1050,38 @@ function speakText(text, langCode, onDone) {
     done();
     return;
   }
-  const utter = new SpeechSynthesisUtterance(clean);
-  utter.lang = locale;
+
   const { voice, matchedGender } = pickVoiceForLang(lang, voiceGender);
-  if (voice) utter.voice = voice;
-  if (voiceGender === 'male') {
-    utter.rate = matchedGender ? 0.99 : 0.96;
-    utter.pitch = matchedGender ? 0.93 : 0.76;
-  } else {
-    utter.rate = 1.02;
-    utter.pitch = matchedGender ? 1.05 : 1.18;
-  }
-  utter.onend = done;
-  utter.onerror = done;
-  try {
-    window.speechSynthesis.speak(utter);
-  } catch {
-    done();
-  }
+  const chunks = splitSpeechChunks(clean);
+  if (!chunks.length) { done(); return; }
+
+  let idx = 0;
+  const speakNext = () => {
+    if (finished) return;
+    if (idx >= chunks.length) { done(); return; }
+    const utter = new SpeechSynthesisUtterance(chunks[idx++]);
+    utter.lang = locale;
+    if (voice) utter.voice = voice;
+    // Keep pitch & rate close to natural human speech (avoid robotic pitch distortion)
+    if (voiceGender === 'male') {
+      utter.rate = matchedGender ? 0.98 : 0.96;
+      utter.pitch = matchedGender ? 0.97 : 0.88;
+    } else {
+      utter.rate = 0.99;
+      utter.pitch = matchedGender ? 1.01 : 1.08;
+    }
+    utter.onend = () => {
+      if (idx < chunks.length) setTimeout(speakNext, 130);
+      else done();
+    };
+    utter.onerror = done;
+    try {
+      window.speechSynthesis.speak(utter);
+    } catch {
+      done();
+    }
+  };
+  speakNext();
 }
 
 function speakEncoded(encoded) {
