@@ -1,4 +1,4 @@
-const CACHE = 'soulmate-mobile-v1';
+const CACHE = 'soulmate-mobile-v2';
 const ASSETS = ['/', '/index.html', '/styles.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
